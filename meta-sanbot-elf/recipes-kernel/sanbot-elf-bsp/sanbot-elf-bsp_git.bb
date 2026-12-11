@@ -9,8 +9,3 @@ SRCREV = "${AUTOREV}"
 PV = "0.1+git"
 
 S = "${WORKDIR}/git"
-
-do_install:append() {
-	install -Dm 0644 ${S}/modprobe.d/sanbot-elf-bsp.conf ${D}${sysconfdir}/modprobe.d/sanbot-elf-bsp.conf
-}
-FILES:${PN} += "${sysconfdir}/modprobe.d/sanbot-elf-bsp.conf"

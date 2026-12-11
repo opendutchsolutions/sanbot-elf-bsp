@@ -3,6 +3,10 @@
  * One module for the drivers the in-tree build splits over sun4i-drm,
  * sun4i-tcon, sun8i-mixer, sun6i_mipi_dsi and sun8i-drm-hdmi. Keeping them
  * in one module means no exported symbols that clash with the stock ones.
+ *
+ * The stock drivers may be built in, so this module matches its own
+ * "sanbot," compatibles (set in dts/sun8i-a83t.dtsi) and registers its
+ * platform drivers under "sanbot-" names.
  */
 
 #include <linux/module.h>

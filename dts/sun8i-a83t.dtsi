@@ -20,7 +20,7 @@
 		 * number is not verified.
 		 */
 		dsi0: dsi@1c26000 {
-			compatible = "allwinner,sun8i-a83t-mipi-dsi";
+			compatible = "sanbot,sun8i-a83t-mipi-dsi";
 			reg = <0x01c26000 0x1000>;
 			interrupts = <GIC_SPI 87 IRQ_TYPE_LEVEL_HIGH>; /* TODO: verify */
 			/*
@@ -77,4 +77,37 @@
 &i2s0 {
 	pinctrl-names = "default";
 	pinctrl-0 = <&i2s0_pins>;
+};
+
+/*
+ * Display pipeline: sun8i-drm from this repo drives these nodes. Own
+ * compatibles keep the stock sun4i DRM drivers, which may be built in,
+ * from binding them.
+ */
+&de {
+	compatible = "sanbot,sun8i-a83t-display-engine";
+};
+
+&mixer0 {
+	compatible = "sanbot,sun8i-a83t-de2-mixer-0";
+};
+
+&mixer1 {
+	compatible = "sanbot,sun8i-a83t-de2-mixer-1";
+};
+
+&tcon0 {
+	compatible = "sanbot,sun8i-a83t-tcon-lcd";
+};
+
+&tcon1 {
+	compatible = "sanbot,sun8i-a83t-tcon-tv";
+};
+
+&hdmi {
+	compatible = "sanbot,sun8i-a83t-dw-hdmi";
+};
+
+&hdmi_phy {
+	compatible = "sanbot,sun8i-a83t-hdmi-phy";
 };

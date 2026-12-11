@@ -1,0 +1,70 @@
+name: build
+
+on:
+  push:
+  pull_request:
+
+env:
+  KERNEL_TAG: v6.18
+  ARMBIAN_HEADERS: linux-headers-current-sunxi
+
+jobs:
+  deb:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends build-essential debhelper dh-dkms
+      - run: dpkg-buildpackage -us -uc -b
+      - run: mkdir out && mv ../*.deb out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sanbot-elf-bsp-dkms
+          path: out/*.deb
+
+  # Compile against Armbian's prepared kernel headers instead of a full kernel build.
+  modules:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc-arm-linux-gnueabihf make bc bison flex libssl-dev libelf-dev
+      - name: Fetch the newest Armbian sunxi headers
+        run: |
+          file=$(curl -fsSL https://apt.armbian.com/dists/trixie/main/binary-armhf/Packages.gz | gunzip |
+            awk -v p="$ARMBIAN_HEADERS" '$1=="Package:"{m=($2==p)} m&&$1=="Version:"{v=$2} m&&$1=="Filename:"{print v, $2}' |
+            sort -V | tail -1 | cut -d' ' -f2)
+          echo "Using $file"
+          curl -fsSL -o headers.deb "https://apt.armbian.com/$file"
+          dpkg-deb -x headers.deb hdr
+          echo "KSRC=$(ls -d "$PWD"/hdr/usr/src/linux-headers-*)" >> "$GITHUB_ENV"
+      # The packaged fixdep/modpost are ARM binaries: rebuild them for the
+      # runner, the way the package's own postinst does on a device.
+      - name: Prepare the headers
+        working-directory: ${{ env.KSRC }}
+        run: |
+          make ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- olddefconfig
+          make ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- -j"$(nproc)" scripts
+          make ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- -j"$(nproc)" M=scripts/mod
+          if [ -f include/generated/.armbian-build.tar.gz ]; then
+            tar -xzf include/generated/.armbian-build.tar.gz
+          fi
+      - run: make ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- KERNEL_SRC="$KSRC" -j"$(nproc)" W=1
+      - run: modinfo drivers/*/*.ko | grep -E '^(filename|vermagic|depends):'
+
+  # Header packages lack the SoC .dtsi files, so use a sparse kernel checkout.
+  dtb:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends device-tree-compiler cpp
+      - run: |
+          git clone --depth 1 --branch "$KERNEL_TAG" --filter=blob:none --sparse \
+            https://github.com/torvalds/linux.git linux
+          git -C linux sparse-checkout set arch/arm/boot/dts include/dt-bindings scripts/dtc/include-prefixes
+      - run: make dtbs KERNEL_SRC="$PWD/linux"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dtb
+          path: dts/*.dtb

@@ -1,6 +1,5 @@
 # Prerequisites
 *.d
-!/modprobe.d/
 
 # Object files
 *.o
