@@ -628,7 +628,7 @@ static const struct sun8i_hdmi_phy_variant sun50i_h6_hdmi_phy = {
 
 static const struct of_device_id sun8i_hdmi_phy_of_table[] = {
 	{
-		.compatible = "allwinner,sun8i-a83t-hdmi-phy",
+		.compatible = "sanbot,sun8i-a83t-hdmi-phy",
 		.data = &sun8i_a83t_hdmi_phy,
 	},
 	{
@@ -732,7 +732,7 @@ static int sun8i_hdmi_phy_probe(struct platform_device *pdev)
 struct platform_driver sun8i_hdmi_phy_driver = {
 	.probe  = sun8i_hdmi_phy_probe,
 	.driver = {
-		.name = "sun8i-hdmi-phy",
+		.name = "sanbot-sun8i-hdmi-phy",
 		.of_match_table = sun8i_hdmi_phy_of_table,
 	},
 };

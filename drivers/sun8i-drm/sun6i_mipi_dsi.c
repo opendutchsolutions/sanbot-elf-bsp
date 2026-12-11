@@ -1754,7 +1754,7 @@ static const struct of_device_id sun6i_dsi_of_table[] = {
 		.data		= &sun6i_a31_mipi_dsi_variant,
 	},
 	{
-		.compatible	= "allwinner,sun8i-a83t-mipi-dsi",
+		.compatible	= "sanbot,sun8i-a83t-mipi-dsi",
 		.data		= &sun8i_a83t_mipi_dsi_variant,
 	},
 	{
@@ -1771,9 +1771,9 @@ MODULE_DEVICE_TABLE(of, sun6i_dsi_of_table);
 
 struct platform_driver sun6i_dsi_platform_driver = {
 	.probe		= sun6i_dsi_probe,
-	.remove_new	= sun6i_dsi_remove,
+	.remove		= sun6i_dsi_remove,
 	.driver		= {
-		.name		= "sun6i-mipi-dsi",
+		.name		= "sanbot-sun6i-mipi-dsi",
 		.of_match_table	= sun6i_dsi_of_table,
 	},
 };

@@ -251,7 +251,7 @@ static const struct sun8i_dw_hdmi_quirks sun50i_h6_quirks = {
 
 static const struct of_device_id sun8i_dw_hdmi_dt_ids[] = {
 	{
-		.compatible = "allwinner,sun8i-a83t-dw-hdmi",
+		.compatible = "sanbot,sun8i-a83t-dw-hdmi",
 		.data = &sun8i_a83t_quirks,
 	},
 	{
@@ -264,9 +264,9 @@ MODULE_DEVICE_TABLE(of, sun8i_dw_hdmi_dt_ids);
 
 struct platform_driver sun8i_dw_hdmi_pltfm_driver = {
 	.probe  = sun8i_dw_hdmi_probe,
-	.remove_new = sun8i_dw_hdmi_remove,
+	.remove = sun8i_dw_hdmi_remove,
 	.driver = {
-		.name = "sun8i-dw-hdmi",
+		.name = "sanbot-sun8i-dw-hdmi",
 		.of_match_table = sun8i_dw_hdmi_dt_ids,
 	},
 };
