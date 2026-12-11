@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-2.0
+obj-m += sun8i-drm.o
+
+sun8i-drm-y := sun8i_drm_main.o \
+	sun4i_drv.o sun4i_framebuffer.o \
+	sun4i_crtc.o sun4i_tcon.o sun4i_tcon_dclk.o sun4i_lvds.o sun4i_rgb.o \
+	sun8i_mixer.o sun8i_ui_layer.o sun8i_vi_layer.o \
+	sun8i_ui_scaler.o sun8i_vi_scaler.o sun8i_csc.o \
+	sun6i_mipi_dsi.o \
+	sun8i_dw_hdmi.o sun8i_hdmi_phy.o sun8i_hdmi_phy_clk.o
+
+ccflags-y += -include $(src)/sun8i_drm_config.h
