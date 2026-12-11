@@ -1,2 +1,58 @@
 # sanbot-elf-bsp
+
 Unofficial Linux BSP for the Sanbot Elf: DKMS drivers + device tree for Buildroot, Yocto and Armbian.
+Not affiliated with Qihan.
+
+| Path | What |
+|---|---|
+| `drivers/` | Out-of-tree kernel drivers (one directory per driver) |
+| `dts/` | Board device tree for the Allwinner A83T head tablet |
+| `buildroot/` | `BR2_EXTERNAL` tree |
+| `meta-sanbot-elf/` | Yocto layer |
+| `debian/` | DKMS `.deb` packaging (Armbian / Debian) |
+
+## Adding a driver
+
+1. Create `drivers/<name>/` with the source and a `Kbuild` (`obj-m += <name>.o`).
+2. Add `obj-m += drivers/<name>/` to the top-level `Kbuild`.
+3. Add a `BUILT_MODULE_NAME[n]` block to `dkms.conf`.
+
+## Building
+
+```sh
+make                                # modules, against the running kernel
+make KERNEL_SRC=/path/to/linux      # modules, against another kernel tree
+make dtbs KERNEL_SRC=/path/to/linux # DTB; needs full kernel sources (headers lack the SoC .dtsi)
+```
+
+Cross compiling: add `ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf-`.
+
+### Buildroot
+
+```sh
+make BR2_EXTERNAL=/path/to/sanbot-elf-bsp/buildroot menuconfig
+```
+
+Enable `BR2_PACKAGE_SANBOT_ELF_BSP`. For the DTB, set
+`BR2_LINUX_KERNEL_CUSTOM_DTS_PATH="$(BR2_EXTERNAL_SANBOT_ELF_PATH)/../dts/sun8i-a83t-sanbot.dts"`.
+
+### Yocto
+
+```sh
+bitbake-layers add-layer /path/to/sanbot-elf-bsp/meta-sanbot-elf
+```
+
+Add `sanbot-elf-bsp` to `IMAGE_INSTALL`. The layer targets scarthgap.
+
+### Armbian / Debian
+
+```sh
+dpkg-buildpackage -us -uc -b
+sudo apt install ../sanbot-elf-bsp-dkms_*.deb
+```
+
+DKMS rebuilds the drivers for every installed kernel; it needs the matching `linux-headers` package.
+
+## License
+
+Drivers: GPL-2.0 (see `LICENSE`). Device tree: GPL-2.0-or-later OR MIT.

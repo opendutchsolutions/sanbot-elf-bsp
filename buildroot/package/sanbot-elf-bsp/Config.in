@@ -1,0 +1,8 @@
+config BR2_PACKAGE_SANBOT_ELF_BSP
+	bool "sanbot-elf-bsp"
+	depends on BR2_LINUX_KERNEL
+	help
+	  Out-of-tree kernel drivers for the Sanbot Elf robot.
+
+comment "sanbot-elf-bsp needs a Linux kernel to be built"
+	depends on !BR2_LINUX_KERNEL

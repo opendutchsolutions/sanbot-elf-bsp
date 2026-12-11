@@ -1,0 +1,16 @@
+#!/usr/bin/make -f
+VERSION := $(shell dpkg-parsechangelog -SVersion | sed 's/-[^-]*$$//')
+SRC := debian/sanbot-elf-bsp-dkms/usr/src/sanbot-elf-bsp-$(VERSION)
+
+%:
+	dh $@
+
+# Nothing to build: DKMS compiles on the target.
+override_dh_auto_build override_dh_auto_clean:
+
+override_dh_auto_install:
+	install -d $(SRC)
+	cp -a Kbuild Makefile $(wildcard drivers) $(SRC)/
+
+override_dh_dkms:
+	dh_dkms -V $(VERSION) -- dkms.conf

@@ -1,0 +1,1 @@
+source "$BR2_EXTERNAL_SANBOT_ELF_PATH/package/sanbot-elf-bsp/Config.in"

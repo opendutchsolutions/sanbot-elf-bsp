@@ -1,0 +1,15 @@
+Source: sanbot-elf-bsp
+Section: kernel
+Priority: optional
+Maintainer: Victor Hogeweij <95024850+Hoog-V@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13), dh-sequence-dkms
+Standards-Version: 4.7.0
+Homepage: https://github.com/opendutchsolutions/sanbot-elf-bsp
+Rules-Requires-Root: no
+
+Package: sanbot-elf-bsp-dkms
+Architecture: all
+Depends: ${misc:Depends}
+Description: Out-of-tree kernel drivers for the Sanbot Elf robot (DKMS)
+ Unofficial Linux drivers for the Sanbot Elf, built by DKMS for every
+ installed kernel. Not affiliated with Qihan.
