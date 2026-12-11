@@ -2,14 +2,22 @@ Source: sanbot-elf-bsp
 Section: kernel
 Priority: optional
 Maintainer: Victor Hogeweij <95024850+Hoog-V@users.noreply.github.com>
-Build-Depends: debhelper-compat (= 13), dh-sequence-dkms
+Build-Depends: debhelper-compat (= 13), dh-sequence-dkms, device-tree-compiler, cpp
 Standards-Version: 4.7.0
 Homepage: https://github.com/opendutchsolutions/sanbot-elf-bsp
 Rules-Requires-Root: no
 
 Package: sanbot-elf-bsp-dkms
 Architecture: all
-Depends: ${misc:Depends}
+Depends: ${misc:Depends}, linux-headers-current-sunxi
 Description: Out-of-tree kernel drivers for the Sanbot Elf robot (DKMS)
  Unofficial Linux drivers for the Sanbot Elf, built by DKMS for every
  installed kernel. Not affiliated with Qihan.
+
+Package: sanbot-elf-dtb
+Architecture: all
+Depends: ${misc:Depends}
+Description: Device tree for the Sanbot Elf robot's head tablet
+ Installs the board device tree in /boot/sanbot-elf and points Armbian's
+ boot script at it (fdtdir/fdtfile in /boot/armbianEnv.txt). Not
+ affiliated with Qihan.

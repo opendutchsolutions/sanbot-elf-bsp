@@ -1,16 +1,24 @@
 #!/usr/bin/make -f
 VERSION := $(shell dpkg-parsechangelog -SVersion | sed 's/-[^-]*$$//')
 SRC := debian/sanbot-elf-bsp-dkms/usr/src/sanbot-elf-bsp-$(VERSION)
+DTB := debian/sanbot-elf-dtb/boot/sanbot-elf
 
 %:
 	dh $@
 
-# Nothing to build: DKMS compiles on the target.
-override_dh_auto_build override_dh_auto_clean:
+# The modules are built by DKMS on the target. The DTB needs a v6.18 kernel
+# source tree (header packages lack the SoC .dtsi files): pass KERNEL_SRC.
+override_dh_auto_build:
+	$(if $(KERNEL_SRC),,$(error Set KERNEL_SRC to a v6.18 kernel source tree))
+	$(MAKE) dtbs KERNEL_SRC=$(KERNEL_SRC)
+
+override_dh_auto_clean:
+	rm -f dts/*.dtb
 
 override_dh_auto_install:
 	install -d $(SRC)
 	cp -a Kbuild Makefile $(wildcard drivers) $(SRC)/
+	install -Dm644 -t $(DTB) dts/*.dtb
 
 override_dh_dkms:
-	dh_dkms -V $(VERSION) -- dkms.conf
+	dh_dkms -p sanbot-elf-bsp-dkms -V $(VERSION) -- dkms.conf

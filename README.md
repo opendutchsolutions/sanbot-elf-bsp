@@ -59,12 +59,17 @@ Add `sanbot-elf-bsp` to `IMAGE_INSTALL`. The layer targets scarthgap.
 
 ### Armbian / Debian
 
-```sh
-dpkg-buildpackage -us -uc -b
-sudo apt install ../sanbot-elf-bsp-dkms_*.deb
-```
+Two packages, attached to each GitHub release (tag `vX.Y.Z` matching `debian/changelog`):
 
-DKMS rebuilds the drivers for every installed kernel; it needs the matching `linux-headers` package.
+- `sanbot-elf-bsp-dkms`: the drivers, rebuilt by DKMS for every installed kernel. Pulls in
+  `linux-headers-current-sunxi`.
+- `sanbot-elf-dtb`: the DTB in `/boot/sanbot-elf`. It sets `fdtdir` and `fdtfile` in
+  `/boot/armbianEnv.txt`, so kernel upgrades don't touch it.
+
+```sh
+KERNEL_SRC=/path/to/linux-6.18 dpkg-buildpackage -us -uc -b
+sudo apt install ../sanbot-elf-bsp-dkms_*.deb ../sanbot-elf-dtb_*.deb
+```
 
 ## License
 

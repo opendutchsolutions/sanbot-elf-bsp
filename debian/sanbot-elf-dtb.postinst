@@ -1,0 +1,11 @@
+#!/bin/sh
+set -e
+
+# Armbian's boot script loads ${fdtdir}/${fdtfile}, both settable here.
+env=/boot/armbianEnv.txt
+if [ "$1" = configure ] && [ -f "$env" ]; then
+	sed -i '/^fdtdir=/d; /^fdtfile=/d' "$env"
+	printf 'fdtdir=/boot/sanbot-elf\nfdtfile=sun8i-a83t-sanbot.dtb\n' >> "$env"
+fi
+
+#DEBHELPER#
