@@ -1,0 +1,13 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: sanbot-elf-bsp
+Source: https://github.com/opendutchsolutions/sanbot-elf-bsp
+
+Files: *
+Copyright: Open Dutch Solutions
+License: GPL-2.0-only
+ On Debian systems, the full text of the GPL-2 can be found in
+ /usr/share/common-licenses/GPL-2.
+
+Files: dts/*
+Copyright: Open Dutch Solutions
+License: GPL-2.0-or-later or MIT

@@ -1,0 +1,3 @@
+# SPDX-License-Identifier: GPL-2.0
+# One line per driver directory under drivers/, and a matching entry in dkms.conf:
+# obj-m += drivers/<name>/
