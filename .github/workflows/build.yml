@@ -9,16 +9,26 @@ env:
   ARMBIAN_HEADERS: linux-headers-current-sunxi
 
 jobs:
+  # Both packages: the DKMS sources and the DTB. Header packages lack the SoC
+  # .dtsi files, so the DTB is built against a sparse kernel checkout.
   deb:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends build-essential debhelper dh-dkms
-      - run: dpkg-buildpackage -us -uc -b
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential debhelper dh-dkms device-tree-compiler cpp
+      - run: |
+          git clone --depth 1 --branch "$KERNEL_TAG" --filter=blob:none --sparse \
+            https://github.com/torvalds/linux.git "$RUNNER_TEMP/linux"
+          git -C "$RUNNER_TEMP/linux" sparse-checkout set \
+            arch/arm/boot/dts include/dt-bindings scripts/dtc/include-prefixes
+      - run: KERNEL_SRC="$RUNNER_TEMP/linux" dpkg-buildpackage -us -uc -b
       - run: mkdir out && mv ../*.deb out/
       - uses: actions/upload-artifact@v4
         with:
-          name: sanbot-elf-bsp-dkms
+          name: debs
           path: out/*.deb
 
   # Compile against Armbian's prepared kernel headers instead of a full kernel build.
@@ -53,18 +63,19 @@ jobs:
       - run: make ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- KERNEL_SRC="$KSRC" -j"$(nproc)" W=1
       - run: modinfo drivers/*/*.ko | grep -E '^(filename|vermagic|depends):'
 
-  # Header packages lack the SoC .dtsi files, so use a sparse kernel checkout.
-  dtb:
+  # Tag vX.Y.Z (matching debian/changelog) to publish the packages.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [deb, modules]
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends device-tree-compiler cpp
-      - run: |
-          git clone --depth 1 --branch "$KERNEL_TAG" --filter=blob:none --sparse \
-            https://github.com/torvalds/linux.git linux
-          git -C linux sparse-checkout set arch/arm/boot/dts include/dt-bindings scripts/dtc/include-prefixes
-      - run: make dtbs KERNEL_SRC="$PWD/linux"
-      - uses: actions/upload-artifact@v4
+      - run: test "$GITHUB_REF_NAME" = "v$(head -1 debian/changelog | sed 's/.*(\(.*\)).*/\1/')"
+      - uses: actions/download-artifact@v4
         with:
-          name: dtb
-          path: dts/*.dtb
+          name: debs
+      - run: gh release create "$GITHUB_REF_NAME" --generate-notes ./*.deb
+        env:
+          GH_TOKEN: ${{ github.token }}
