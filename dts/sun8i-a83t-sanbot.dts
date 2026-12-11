@@ -1,21 +1,19 @@
 // SPDX-License-Identifier: (GPL-2.0+ OR MIT)
 /*
- * Sanbot tablet — Allwinner A83T
+ * Sanbot tablet, Allwinner A83T
  * Based on sun8i-a83t-bananapi-m3.dts
- * Corrections per script_keys dump and sun8i-a83t.dtsi cross-check
  */
 
 /dts-v1/;
 #include "sun8i-a83t.dtsi"
-
 #include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/interrupt-controller/arm-gic.h>
 
 / {
 	model = "Sanbot tablet";
 	compatible = "sanbot,sanbot-tablet", "allwinner,sun8i-a83t";
 
 	aliases {
-		/* ethernet0 removed — gmac_para empty */
 		serial0 = &uart0;
 	};
 
@@ -26,7 +24,6 @@
 	connector {
 		compatible = "hdmi-connector";
 		type = "a";
-
 		port {
 			hdmi_con_in: endpoint {
 				remote-endpoint = <&hdmi_out_con>;
@@ -34,18 +31,19 @@
 		};
 	};
 
-	/* leds removed — not in script_keys */
-
+	/*
+	 * usb1 VBUS: no GPIO on Sanbot (usbc1 has no usb_drv_vbus_gpio)
+	 * BPi M3 used PD24 but that is lcdclk on Sanbot, must not drive it
+	 */
 	reg_usb1_vbus: reg-usb1-vbus {
 		compatible = "regulator-fixed";
 		regulator-name = "usb1-vbus";
 		regulator-min-microvolt = <5000000>;
 		regulator-max-microvolt = <5000000>;
-		/* no GPIO — usbc1 has no usb_drv_vbus_gpio in script_keys */
 		regulator-always-on;
 	};
 
-	wifi_pwrseq: pwrseq {
+	wifi_pwrseq: wifi_pwrseq {
 		compatible = "mmc-pwrseq-simple";
 		clocks = <&ac100_rtc 1>;
 		clock-names = "ext_clock";
@@ -54,14 +52,54 @@
 		reset-gpios = <&r_pio 0 2 GPIO_ACTIVE_LOW>; /* PL2 wl_reg_on */
 	};
 
-	/* regulator-sata-disk-pwr removed — no SATA */
+	/*
+	 * The A83T has no audio codec of its own: the analog side is the
+	 * X-Powers AC100, which shares a package with the AXP813 PMIC and sits
+	 * on the RSB bus. i2s0 is the dedicated link to it, which is why it is
+	 * the one I2S block in the SoC dtsi with no pinctrl group.
+	 */
+	sound: sound {
+		compatible = "simple-audio-card";
+		simple-audio-card,name = "sanbot-ac100";
+		simple-audio-card,format = "i2s";
+		/* 512 x fs is exactly the 24.576/22.5792MHz SYSCLK the AC100 wants */
+		simple-audio-card,mclk-fs = <512>;
+		simple-audio-card,frame-master = <&link_cpu>;
+		simple-audio-card,bitclock-master = <&link_cpu>;
+
+		simple-audio-card,aux-devs = <&speaker_amp>;
+		simple-audio-card,widgets = "Headphone", "Headphone Jack",
+					    "Speaker", "Speaker";
+		simple-audio-card,routing =
+			"Headphone Jack", "HPOUTL",
+			"Headphone Jack", "HPOUTR",
+			"Speaker Amp INL", "SPKOUTL",
+			"Speaker Amp INR", "SPKOUTR",
+			"Speaker", "Speaker Amp OUTL",
+			"Speaker", "Speaker Amp OUTR";
+		/* No jack detection, so let userspace pick the outputs */
+		simple-audio-card,pin-switches = "Speaker", "Headphone Jack";
+
+		link_cpu: simple-audio-card,cpu {
+			sound-dai = <&i2s0>;
+		};
+
+		simple-audio-card,codec {
+			sound-dai = <&ac100_codec>;
+		};
+	};
 
 	/*
-	 * PWM backlight
-	 * lcd_bl_en  = PD29, active high
-	 * lcd_pwm_ch = 0, lcd_pwm_freq = 10000 Hz → period = 100000 ns
-	 * lcd_pwm_pol = 1 → inverted → flags = 1
+	 * The two speakers hang off the AC100's own bridged speaker outputs,
+	 * through an amplifier the vendor switches with audio_pa_ctrl.
 	 */
+	speaker_amp: audio-amplifier {
+		compatible = "simple-audio-amplifier";
+		enable-gpios = <&pio 6 13 GPIO_ACTIVE_HIGH>; /* PG13 audio_pa_ctrl */
+		sound-name-prefix = "Speaker Amp";
+	};
+
+	/* PWM backlight: lcd_bl_en=PD29, lcd_pwm_ch=0, 10kHz, inverted */
 	backlight: backlight {
 		compatible = "pwm-backlight";
 		pwms = <&pwm 0 100000 1>;
@@ -69,48 +107,24 @@
 		default-brightness-level = <8>;
 		enable-gpios = <&pio 3 29 GPIO_ACTIVE_HIGH>; /* PD29 lcd_bl_en */
 	};
-
 	/*
-	 * Generic RGB panel driven via SSD2828 parallel-RGB-to-MIPI bridge.
-	 * U-Boot configures SSD2828 via SPI (CONFIG_VIDEO_LCD_SSD2828_*).
-	 * From the DTS pipeline perspective this is a plain parallel RGB panel.
+	 * Disabled: this is the sun4i/sun5i-era simple-framebuffer binding.
+	 * The A83T has no ahb_gates/de_be0_clk/tcon0_ch0_clk/dram_gates labels
+	 * (it uses the &ccu CCU binding), so dtc rejects the phandles and the
+	 * build fails. Needs rewriting against &ccu before it can be re-enabled.
 	 *
-	 * Timing from lcd0_para (verified):
-	 *   hactive=1920 htotal=2044 hbp=80  hspw=16 hfp=28
-	 *   vactive=1200 vtotal=1224 vbp=16  vspw=8  vfp=0
-	 *   pclk=150MHz, lcd_hv_clk_phase=1 → pixelclk-active=1
-	 *
-	 * lcd_gpio_5 = PL10 panel power — driven HIGH in board_init()
-	 * lcd_gpio_6 = PH4  panel enable — driven by enable-gpios below
+	 * framebuffer@1 {
+	 *	compatible = "allwinner,simple-framebuffer",
+	 *		     "simple-framebuffer";
+	 *	allwinner,pipeline = "de_be0-lcd0";
+	 *	clocks = <&ahb_gates 36>, <&ahb_gates 44>,
+	 *		 <&de_be0_clk>, <&tcon0_ch0_clk>,
+	 *		 <&dram_gates 26>;
+	 *	status = "okay";
+	 * };
 	 */
-	panel: panel {
-		compatible = "simple-panel";
-		enable-gpios = <&pio 7 4 GPIO_ACTIVE_HIGH>; /* PH4 lcd_gpio_6 */
-		backlight = <&backlight>;
-
-		port {
-			panel_input: endpoint {
-				remote-endpoint = <&tcon0_out_panel>;
-			};
-		};
-
-		panel-timing {
-			clock-frequency = <150000000>;
-			hactive = <1920>;
-			vactive = <1200>;
-			hfront-porch = <28>;
-			hback-porch = <80>;
-			hsync-len = <16>;
-			vfront-porch = <0>;
-			vback-porch = <16>;
-			vsync-len = <8>;
-			hsync-active = <0>;
-			vsync-active = <0>;
-			de-active = <1>;
-			pixelclk-active = <1>;
-		};
-	};
 };
+
 
 &cpu0 {
 	cpu-supply = <&reg_dcdc2>;
@@ -128,10 +142,12 @@
 	status = "okay";
 };
 
-/* emac removed — gmac_para empty */
-
 &hdmi {
-	status = "okay";
+	/*
+	 * Disabled, so the DSI panel is the only connector fbdev and fbcon
+	 * can bind to.
+	 */
+	status = "disabled";
 };
 
 &hdmi_out {
@@ -140,34 +156,132 @@
 	};
 };
 
-/* mdio/rgmii_phy removed — no ethernet */
-
-/*
- * I2C0: touchscreen gslX680_T13hd
- * ctp_twi_id=0, ctp_twi_addr=0x40
- * Pinctrl already declared in DTSI — do NOT redeclare here
- * IRQ: PL7 = r_pio bank 0 pin 7, #interrupt-cells=3
- * WAKE: PL6 = r_pio bank 0 pin 6, active high
- */
 &i2c0 {
 	status = "okay";
 
+	/* gslX680_T13hd touchscreen: ctp_twi_id=0, addr=0x40 */
 	touchscreen@40 {
+		/*
+		 * The part is a GSL3680, which has no compatible of its own.
+		 * The programming model is the one the driver already
+		 * implements, so bind on gsl1680 and name the firmware
+		 * explicitly. The blob is the GSLX680_FW_T13HD table lifted
+		 * out of the vendor gslX680 Android module.
+		 */
 		compatible = "silead,gsl1680";
 		reg = <0x40>;
+		firmware-name = "gsl3680.fw";
 		interrupt-parent = <&r_pio>;
 		interrupts = <0 7 IRQ_TYPE_EDGE_FALLING>; /* PL7 */
 		power-gpios = <&r_pio 0 6 GPIO_ACTIVE_HIGH>; /* PL6 wakeup */
-		touchscreen-size-x = <1920>;
-		touchscreen-size-y = <1200>;
-		touchscreen-swapped-x-y; /* ctp_exchange_x_y_flag=1 */
+		/*
+		 * The vendor script.bin claims exchange_x_y with a 1920x1200
+		 * range, but none of that matches what the part actually
+		 * reports. Measured by tracing the screen edge: X already runs
+		 * along the long axis so no swap is needed, Y counts up from
+		 * the bottom of the display so it has to be inverted, and the
+		 * native range runs past the panel to about 1980x1265.
+		 *
+		 * The sizes have to be the controller's own maxima, not the
+		 * panel resolution, because touchscreen_report_pos() inverts
+		 * as an unsigned "max_y - y" with no clamping: a size of 1200
+		 * would wrap the top edge of the screen to a huge value.
+		 */
+		touchscreen-size-x = <1981>;
+		touchscreen-size-y = <1266>;
+		touchscreen-inverted-y;
 		silead,max-fingers = <10>;
 	};
 };
 
-/* I2C1: gsensor_used=0 — disabled. Pinctrl already in DTSI */
 &i2c1 {
-	status = "disabled";
+	status = "disabled"; /* gsensor_used=0 */
+};
+
+/*
+ * Camera i2c. The vendor muxes PE14/PE15 to the CSI block's own i2c master
+ * (function 2), which mainline has no driver for, so use the SoC's i2c2 on
+ * the same pins (function 3) instead. Both sensors live here: the rear
+ * IMX219 at 0x10 and the front GC2145 at 0x3c.
+ */
+&i2c2 {
+	status = "okay";
+
+	/*
+	 * Rear camera. The vendor calls its supplies iovdd-csi 1.8V,
+	 * avdd-csi 2.8V and dvdd-csi-12 1.2V, which line up with the
+	 * driver's VDIG, VANA and VDDL respectively.
+	 */
+	imx219: sensor@10 {
+		compatible = "sony,imx219";
+		reg = <0x10>;
+		clocks = <&ccu CLK_CSI_MCLK>;
+		assigned-clocks = <&ccu CLK_CSI_MCLK>;
+		assigned-clock-rates = <24000000>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&csi_mclk_pin>;
+		VANA-supply = <&reg_dldo4>;	/* 2.8V analog */
+		VDIG-supply = <&reg_dldo3>;	/* 1.8V digital core */
+		VDDL-supply = <&reg_eldo1>;	/* 1.2V interface */
+		reset-gpios = <&pio 4 16 GPIO_ACTIVE_LOW>;	/* PE16 */
+
+		port {
+			imx219_out_mipi_csi2: endpoint {
+				remote-endpoint = <&mipi_csi2_in_imx219>;
+				data-lanes = <1 2 3 4>;
+				/* 4-lane value; 456MHz is the 2-lane one and is rejected */
+				link-frequencies = /bits/ 64 <364000000>;
+			};
+		};
+	};
+};
+
+&csi {
+	status = "okay";
+
+	ports {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		/* port 0 is the parallel input, port 1 is MIPI CSI-2 */
+		port@1 {
+			reg = <1>;
+
+			csi_in_mipi_csi2: endpoint {
+				remote-endpoint = <&mipi_csi2_out_csi>;
+			};
+		};
+	};
+};
+
+&mipi_csi2 {
+	status = "okay";
+
+	ports {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		mipi_csi2_in: port@0 {
+			reg = <0>;
+
+			mipi_csi2_in_imx219: endpoint {
+				data-lanes = <1 2 3 4>;
+				remote-endpoint = <&imx219_out_mipi_csi2>;
+			};
+		};
+
+		mipi_csi2_out: port@1 {
+			reg = <1>;
+
+			mipi_csi2_out_csi: endpoint {
+				remote-endpoint = <&csi_in_mipi_csi2>;
+			};
+		};
+	};
+};
+
+&i2s0 {
+	status = "okay";
 };
 
 &mmc0 {
@@ -175,13 +289,13 @@
 	pinctrl-0 = <&mmc0_pins>;
 	vmmc-supply = <&reg_dcdc1>;
 	bus-width = <4>;
-	cd-gpios = <&pio 5 6 GPIO_ACTIVE_LOW>; /* PF6 sdc_det */
+	cd-gpios = <&pio 5 6 GPIO_ACTIVE_LOW>; /* PF6 */
+	no-1-8-v;
 	status = "okay";
 };
 
 &mmc1 {
-	/* pinctrl mmc1_pins already set in DTSI */
-	vmmc-supply = <&reg_dldo1>;
+	vmmc-supply = <&reg_dcdc1>;
 	vqmmc-supply = <&reg_dldo1>;
 	mmc-pwrseq = <&wifi_pwrseq>;
 	bus-width = <4>;
@@ -190,9 +304,16 @@
 
 	brcmf: wifi@1 {
 		reg = <1>;
-		compatible = "brcm,bcm4329-fmac"; /* TODO: verify chip */
+		compatible = "brcm,bcm4329-fmac";
+		/*
+		 * PL3 wl_host_wake, out-of-band. Active high: script.bin sets
+		 * wl_host_wake_invert=0 and the vendor nvram carries
+		 * muxenab=0x10 with the note "4330 OOB parameter: High level
+		 * trigger". The in-band SDIO interrupt is the alternative but
+		 * is unreliable on sunxi.
+		 */
 		interrupt-parent = <&r_pio>;
-		interrupts = <0 3 IRQ_TYPE_LEVEL_LOW>; /* PL3 wl_host_wake */
+		interrupts = <0 3 IRQ_TYPE_LEVEL_HIGH>;
 		interrupt-names = "host-wake";
 	};
 };
@@ -208,10 +329,6 @@
 	status = "okay";
 };
 
-/*
- * PWM0: PD28 confirmed by pwm_pin in sun8i-a83t.dtsi
- * lcd_pwm_freq=10000Hz, lcd_pwm_pol=1 (inverted)
- */
 &pwm {
 	pinctrl-names = "default";
 	pinctrl-0 = <&pwm_pin>;
@@ -244,14 +361,16 @@
 		ac100_codec: codec {
 			compatible = "x-powers,ac100-codec";
 			interrupt-parent = <&r_pio>;
-			interrupts = <0 11 IRQ_TYPE_LEVEL_LOW>; /* PL11 */
+			interrupts = <0 12 IRQ_TYPE_LEVEL_LOW>; /* PL12, per vendor script.bin */
 			#clock-cells = <0>;
+			#sound-dai-cells = <0>;
 			clock-output-names = "4M_adda";
 		};
 
 		ac100_rtc: rtc {
 			compatible = "x-powers,ac100-rtc";
 			interrupt-parent = <&r_intc>;
+			/* r_intc takes 3 cells, as the other A83T boards do */
 			interrupts = <GIC_SPI 32 IRQ_TYPE_LEVEL_LOW>;
 			clocks = <&ac100_codec>;
 			#clock-cells = <1>;
@@ -272,15 +391,13 @@
 	status = "okay";
 };
 
-/* ALDO1: 1800mV — PD domain (LCD data pins, gpio_bias pd_bias=aldo1:1800) */
 &reg_aldo1 {
 	regulator-always-on;
 	regulator-min-microvolt = <1800000>;
 	regulator-max-microvolt = <1800000>;
-	regulator-name = "vcc-pd";
+	regulator-name = "vcc-1v8";
 };
 
-/* ALDO2: 1800mV */
 &reg_aldo2 {
 	regulator-always-on;
 	regulator-min-microvolt = <1800000>;
@@ -288,15 +405,20 @@
 	regulator-name = "dram-pll";
 };
 
-/* ALDO3: 3000mV — PL domain (PL10 panel power, WiFi/BT GPIOs) */
 &reg_aldo3 {
 	regulator-always-on;
 	regulator-min-microvolt = <3000000>;
 	regulator-max-microvolt = <3000000>;
-	regulator-name = "vcc-pl";
+	regulator-name = "avcc";
 };
 
-/* DCDC1: 3000mV — all IO domains per gpio_bias. BPi M3 had 3300mV */
+/*
+ * 3.0V, not 3.3V. The vendor script.bin biases the PB, PC, PE, PF, PG and
+ * PH I/O banks from this rail at 3000mV, and the PG bank is the SDIO bus
+ * to the AP6330 wifi module, whose VDDIO absolute maximum is 2.98V.
+ * Driving it at 3.3V is over that limit and makes the SDIO link marginal.
+ * The PMIC comes up at 3.0V.
+ */
 &reg_dcdc1 {
 	regulator-always-on;
 	regulator-min-microvolt = <3000000>;
@@ -304,7 +426,6 @@
 	regulator-name = "vcc-3v0";
 };
 
-/* DCDC2: CPU cluster A — variable for DVFS */
 &reg_dcdc2 {
 	regulator-always-on;
 	regulator-min-microvolt = <700000>;
@@ -312,7 +433,6 @@
 	regulator-name = "vdd-cpua";
 };
 
-/* DCDC3: CPU cluster B */
 &reg_dcdc3 {
 	regulator-always-on;
 	regulator-min-microvolt = <700000>;
@@ -320,14 +440,12 @@
 	regulator-name = "vdd-cpub";
 };
 
-/* DCDC4: GPU */
 &reg_dcdc4 {
 	regulator-min-microvolt = <700000>;
 	regulator-max-microvolt = <1100000>;
 	regulator-name = "vdd-gpu";
 };
 
-/* DCDC5: 1200mV — LPDDR3 VDD */
 &reg_dcdc5 {
 	regulator-always-on;
 	regulator-min-microvolt = <1200000>;
@@ -335,7 +453,6 @@
 	regulator-name = "vcc-dram";
 };
 
-/* DCDC6: 900mV — system VDD */
 &reg_dcdc6 {
 	regulator-always-on;
 	regulator-min-microvolt = <900000>;
@@ -343,32 +460,83 @@
 	regulator-name = "vdd-sys";
 };
 
-/* DLDO1: 2800mV — WiFi/BT. BPi M3 had 3300mV */
+/*
+ * VDDIO for the AP6330 wifi/BT module. Its absolute maximum is 2.98V, so
+ * this must not be the board's 3.3V rail however convenient that looks.
+ * The vendor firmware sets 2.8V too. VBAT is separate and comes from
+ * dcdc1.
+ */
 &reg_dldo1 {
 	regulator-min-microvolt = <2800000>;
 	regulator-max-microvolt = <2800000>;
-	regulator-name = "vcc-wifi";
+	regulator-name = "vcc-wifi-io";
 };
 
-/* DLDO3: not overridden — absent from Sanbot power_sply */
+&reg_dldo3 {
+	/* Camera IO and AF supply (iovdd-csi/afvcc-csi). */
+	regulator-min-microvolt = <1800000>;
+	regulator-max-microvolt = <1800000>;
+	regulator-name = "iovdd-csi";
+};
+
+/* Camera analog supply, 2.8V. The vendor names dldo4 for this. */
+&reg_dldo4 {
+	regulator-min-microvolt = <2800000>;
+	regulator-max-microvolt = <2800000>;
+	regulator-name = "avdd-csi";
+};
+
+/*
+ * Camera interface supply. The vendor runs this at 1.5V for the front
+ * GC2145 but the rear IMX219 wants 1.2V, so use the lower of the two:
+ * under-volting the unused part is the safer choice.
+ */
+&reg_eldo1 {
+	regulator-min-microvolt = <1200000>;
+	regulator-max-microvolt = <1200000>;
+	regulator-name = "dvdd-csi-12";
+};
+
+/*
+ * Audio codec supplies. The AC100 codec half of this PMIC needs a 1.2V
+ * digital core rail and a 3.3V analog rail: AVCC for the analog section and
+ * CPVDD for the charge pump that generates the negative rails the capless
+ * headphone driver runs from. Without them the codec registers all read and
+ * write correctly over RSB and the outputs stay silent.
+ *
+ * The vendor script.bin enables exactly these two, as eldo3 = 1.2V and
+ * gpio0 = 3.3V, and nothing else claims them here.
+ */
+&reg_eldo3 {
+	regulator-always-on;
+	regulator-min-microvolt = <1200000>;
+	regulator-max-microvolt = <1200000>;
+	regulator-name = "vdd-codec-core";
+};
+
+&reg_ldo_io0 {
+	regulator-always-on;
+	regulator-min-microvolt = <3300000>;
+	regulator-max-microvolt = <3300000>;
+	regulator-name = "vcc-codec-avcc";
+	status = "okay";
+};
 
 &reg_drivevbus {
 	regulator-name = "usb0-vbus";
 	status = "okay";
 };
 
-/* FLDO1: kept for USB HSIC */
 &reg_fldo1 {
 	regulator-min-microvolt = <1080000>;
 	regulator-max-microvolt = <1320000>;
 	regulator-name = "vdd12-hsic";
 };
 
-/* FLDO2: 900mV fixed. BPi M3 had variable range */
 &reg_fldo2 {
 	regulator-always-on;
-	regulator-min-microvolt = <900000>;
-	regulator-max-microvolt = <900000>;
+	regulator-min-microvolt = <700000>;
+	regulator-max-microvolt = <1100000>;
 	regulator-name = "vdd-cpus";
 };
 
@@ -376,34 +544,84 @@
 	regulator-name = "vcc-rtc";
 };
 
-/* reg_sw removed — no ethernet PHY */
+/*
+ * AXP813's switched output, the panel's "vcc-lcd-panel" supply. Not
+ * always-on: the panel driver switches it in its power sequence.
+ */
+&reg_sw {
+	regulator-enable-ramp-delay = <100000>;
+	regulator-name = "vcc-lcd-panel";
+};
 
 /*
- * TCON0: drives parallel RGB bus to SSD2828
- * SSD2828 configured by U-Boot via SPI (CONFIG_VIDEO_LCD_SSD2828_*)
+ * TCON0 feeds the panel through the MIPI DSI block (&dsi0 below). The
+ * DSI pins are dedicated package pins, so there is no pinctrl.
  */
 &tcon0 {
 	status = "okay";
 };
 
+/*
+ * The endpoint to dsi0 needs a non-zero id: sun4i_drv treats endpoint 0
+ * on a channel-0 TCON as a directly connected panel and doesn't add the
+ * DSI as a component. A64 uses endpoint@1 the same way.
+ */
 &tcon0_out {
-	tcon0_out_panel: endpoint {
-		remote-endpoint = <&panel_input>;
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	tcon0_out_dsi: endpoint@1 {
+		reg = <1>;
+		remote-endpoint = <&dsi0_in_tcon0>;
 	};
 };
 
-/* UART0: PB9(TX)/PB10(RX) — confirmed by uart_para */
+&dsi0 {
+	status = "okay";
+
+	/*
+	 * vcc-dsi is left unwired (dummy regulator). ELDO2 ("vcc_dsi", 1.8V)
+	 * matches the VCC18-MDSI pin, but the stock firmware keeps it off
+	 * while the panel runs.
+	 */
+
+	/*
+	 * dsi0's port is left empty in the shared sun8i-a83t.dtsi (other
+	 * A83T boards don't use DSI on tcon0), so both ends of the link
+	 * are defined here.
+	 */
+	port {
+		dsi0_in_tcon0: endpoint {
+			remote-endpoint = <&tcon0_out_dsi>;
+		};
+	};
+
+	panel@0 {
+		compatible = "qihan,qihan-lcd";
+		reg = <0>;
+		/*
+		 * AXP813 SW. The stock firmware has a third power stage that isn't
+		 * identified, see panel-qihan-lcd.c.
+		 */
+		power-supply = <&reg_sw>;
+		/*
+		 * DLDO2, 3.3V ("vcc-mipi"), on in the stock firmware.
+		 */
+		vcc-mipi-supply = <&reg_dldo2>;
+		/*
+		 * No reset-gpios: none of the six lcd_gpio_N pins (PE5/6/7/9, PH4,
+		 * PL10) is the panel reset.
+		 */
+		backlight = <&backlight>;
+	};
+};
+
 &uart0 {
 	pinctrl-names = "default";
 	pinctrl-0 = <&uart0_pb_pins>;
 	status = "okay";
 };
 
-/*
- * UART1: Bluetooth
- * bt_wake = PH5 (pio 7 5) — was PH9 on BPi M3
- * bt_host_wake = PL5, bt_rst_n = PL4
- */
 &uart1 {
 	pinctrl-names = "default";
 	pinctrl-0 = <&uart1_pins>, <&uart1_rts_cts_pins>;
@@ -411,18 +629,33 @@
 	status = "okay";
 
 	bluetooth {
-		compatible = "brcm,bcm43438-bt"; /* TODO: verify chip */
+		/* AP6330 is a BCM4330; btbcm maps LMP 0x4103 to BCM4330B1.hcd */
+		compatible = "brcm,bcm4330-bt";
 		clocks = <&ac100_rtc 1>;
 		clock-names = "lpo";
-		vbat-supply = <&reg_dldo1>;
+		vbat-supply = <&reg_dcdc1>;
 		vddio-supply = <&reg_dldo1>;
 		device-wakeup-gpios = <&pio 7 5 GPIO_ACTIVE_HIGH>;  /* PH5 bt_wake */
 		host-wakeup-gpios = <&r_pio 0 5 GPIO_ACTIVE_HIGH>;  /* PL5 bt_host_wake */
 		shutdown-gpios = <&r_pio 0 4 GPIO_ACTIVE_HIGH>;     /* PL4 bt_rst_n */
+		/*
+		 * The chip has no BD address of its own, so it comes up as
+		 * 43:30:b1:00:00:00 and the core flags it invalid, which stops
+		 * bluetoothd exposing the adapter at all. Android generates one
+		 * into /data; give it a stable one here instead, derived from
+		 * the wifi OTP MAC (cc:b8:a8:96:3d:ba) so it stays unique to
+		 * this board. Least significant byte first.
+		 */
+		local-bd-address = [bb 3d 96 a8 b8 cc];
 	};
 };
 
 &usb_otg {
+	/*
+	 * The micro-USB port is OTG: script.bin has usb_port_type=2 with
+	 * usb_host_init_state=0, so it comes up as a peripheral and flips to
+	 * host when a cable grounds the ID pin.
+	 */
 	dr_mode = "otg";
 	status = "okay";
 };
@@ -432,9 +665,67 @@
 };
 
 &usbphy {
-	usb0_id_det-gpios = <&pio 7 11 GPIO_ACTIVE_HIGH>; /* PH11 */
-	usb0_vbus_power-supply = <&usb_power_supply>;
-	usb0_vbus-supply = <&reg_drivevbus>;
+	/*
+	 * ID detection is a plain GPIO: script.bin gives usb_id_gpio = PH11.
+	 *
+	 * VBUS detection is deliberately left undescribed. script.bin says
+	 * usb_det_vbus_gpio = "axp_ctrl", so the obvious thing is to point
+	 * usb0_vbus_power-supply at the PMIC, but the AXP813 on this board
+	 * reports PRESENT=0 on its USB input even with the micro-USB cable
+	 * plugged into a host. sun4i_usb_phy0_get_vbus_det() believes it,
+	 * clamps the PHY VBUS-valid low and musb never starts a session, so
+	 * the gadget can bind but never enumerates.
+	 *
+	 * With no VBUS source described at all the PHY falls back to
+	 * reporting VBUS as high, which is what U-Boot does unconditionally
+	 * and is why "ums" works there. Peripheral mode then works, and OTG
+	 * host mode still flips on the ID pin.
+	 */
+	usb0_id_det-gpios = <&pio 7 11 GPIO_ACTIVE_HIGH>;	/* PH11 */
 	usb1_vbus-supply = <&reg_usb1_vbus>;
 	status = "okay";
 };
+
+/*
+ * GPIO hogs for the six "lcd_gpio_N" pins of the stock board
+ * configuration (PE5/6/7/9, PH4, PL10), held at the levels the stock
+ * firmware drives them to: PE9 low, the rest high. None of them goes to
+ * the panel connector.
+ */
+&pio {
+	/*
+	 * vcc-pd-supply is left unwired: pointing it at aldo1 hangs the boot,
+	 * likely a probe-order dependency between the PIO and the PMIC on the
+	 * RSB bus. aldo1 is always on anyway.
+	 */
+
+	lcd_gpio_hogs: lcd-gpio-hogs {
+		gpio-hog;
+		gpios = <4 5 0>, <4 6 0>, <4 7 0>, <7 4 0>;
+		output-high;
+		line-name = "lcd-gpio-e5-e6-e7-h4";
+	};
+
+	lcd_gpio_e9_hog: lcd-gpio-e9-hog {
+		gpio-hog;
+		gpios = <4 9 0>;
+		output-low;
+		line-name = "lcd-gpio-e9";
+	};
+};
+
+&r_pio {
+	/*
+	 * vcc-pl-supply is left unwired for the same reason as &pio's
+	 * vcc-pd-supply; aldo3 is always on.
+	 */
+
+	/* See the GPIO hog comment above &pio */
+	lcd_gpio_l10_hog: lcd-gpio-l10-hog {
+		gpio-hog;
+		gpios = <0 10 0>;
+		output-high;
+		line-name = "lcd-gpio-l10";
+	};
+};
+

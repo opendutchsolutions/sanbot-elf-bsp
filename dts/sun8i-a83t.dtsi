@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * The kernel's sun8i-a83t.dtsi plus the SoC nodes the Sanbot Elf needs that
+ * stock kernels lack (Sanbot_Elf_tablet_patches 0001, 0011, 0017).
+ *
+ * sun8i-a83t-sanbot.dts includes "sun8i-a83t.dtsi", which resolves to this
+ * file first, so the board file stays identical to the in-tree patch.
+ * Delete a block here once the matching patch is upstream. mipi_csi2 is in
+ * mainline since 7.2; there dtc merges this copy into the existing node.
+ */
+
+#include <arm/allwinner/sun8i-a83t.dtsi>
+
+/ {
+	soc {
+		/*
+		 * MIPI DSI TX, 4 lanes, on dedicated package pins (MDSI-*) with its
+		 * own 1.8V supply (VCC18-MDSI). The D-PHY is integrated in this
+		 * register block, so there is no separate D-PHY node. The interrupt
+		 * number is not verified.
+		 */
+		dsi0: dsi@1c26000 {
+			compatible = "allwinner,sun8i-a83t-mipi-dsi";
+			reg = <0x01c26000 0x1000>;
+			interrupts = <GIC_SPI 87 IRQ_TYPE_LEVEL_HIGH>; /* TODO: verify */
+			/*
+			 * "mod1" (CLK_MIPI_DSI1) is enabled alongside "mod" even with
+			 * only DSI0 in use.
+			 */
+			clocks = <&ccu CLK_BUS_MIPI_DSI>, <&ccu CLK_MIPI_DSI0>, <&ccu CLK_MIPI_DSI1>;
+			clock-names = "bus", "mod", "mod1";
+			resets = <&ccu RST_BUS_MIPI_DSI>;
+			status = "disabled";
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			/*
+			 * No endpoint here: other A83T boards don't use DSI, so boards
+			 * that do define both ends of the link.
+			 */
+			port {
+			};
+		};
+
+		mipi_csi2: csi@1cb1000 {
+			compatible = "allwinner,sun8i-a83t-mipi-csi2";
+			reg = <0x01cb1000 0x1000>;
+			interrupts = <GIC_SPI 83 IRQ_TYPE_LEVEL_HIGH>;
+			clocks = <&ccu CLK_BUS_CSI>,
+				 <&ccu CLK_CSI_SCLK>,
+				 <&ccu CLK_MIPI_CSI>,
+				 <&ccu CLK_CSI_MISC>;
+			clock-names = "bus", "mod", "mipi", "misc";
+			resets = <&ccu RST_BUS_CSI>;
+			status = "disabled";
+		};
+	};
+};
+
+&pio {
+	i2c2_pins: i2c2-pins {
+		pins = "PE14", "PE15";
+		function = "i2c2";
+	};
+
+	i2s0_pins: i2s0-pins {
+		pins = "PB4", "PB5", "PB6", "PB7", "PB8";
+		function = "i2s0";
+	};
+};
+
+&i2c2 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c2_pins>;
+};
+
+&i2s0 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2s0_pins>;
+};

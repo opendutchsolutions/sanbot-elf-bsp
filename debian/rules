@@ -11,6 +11,7 @@ override_dh_auto_build override_dh_auto_clean:
 override_dh_auto_install:
 	install -d $(SRC)
 	cp -a Kbuild Makefile $(wildcard drivers) $(SRC)/
+	install -Dm644 modprobe.d/sanbot-elf-bsp.conf debian/sanbot-elf-bsp-dkms/etc/modprobe.d/sanbot-elf-bsp.conf
 
 override_dh_dkms:
 	dh_dkms -V $(VERSION) -- dkms.conf
