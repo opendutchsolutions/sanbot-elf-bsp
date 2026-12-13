@@ -1,6 +1,10 @@
 sanbot-elf-bsp (0.2.0) unstable; urgency=medium
 
   * sanbot-elf-usb-gadget: USB network gadget on the OTG port.
+  * sanbot-elf-firmware: copy the touchscreen firmware from the tablet's
+    Android eMMC at boot.
+  * sanbot-elf-bsp-dkms: add the silead touchscreen driver, tolerating the
+    GSL3680's NAK on the reset command.
   * sanbot-elf-dtb: install into the kernels' dtb folders, with the
     sanbot-usb-host overlay for armbian-config.
 
