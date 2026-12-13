@@ -1,0 +1,3 @@
+# NetworkManager leaves USB gadget interfaces alone (85-nm-unmanaged.rules);
+# let it manage ours, so the sanbot-usb-gadget profile comes up on it.
+SUBSYSTEM=="net", ENV{DEVTYPE}=="gadget", ENV{NM_UNMANAGED}="0"

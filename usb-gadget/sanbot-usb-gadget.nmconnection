@@ -1,0 +1,13 @@
+# The tablet's end of the USB network: 10.42.0.1, handing out addresses
+# to the PC by DHCP.
+[connection]
+id=sanbot-usb-gadget
+type=ethernet
+interface-name=usb0
+autoconnect=true
+
+[ipv4]
+method=shared
+
+[ipv6]
+method=link-local
