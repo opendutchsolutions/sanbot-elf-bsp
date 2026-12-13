@@ -81,7 +81,8 @@ Four packages, attached to each GitHub release (tag `vX.Y.Z` matching `debian/ch
 - `sanbot-elf-firmware`: the touchscreen firmware can't be redistributed, so at boot, until
   it is in place, this copies it out of the vendor `gslX680new.ko` on the tablet's Android
   eMMC (`LABEL=system`, mounted read-only) into `/lib/firmware/silead/gsl3680.fw`. It
-  checks the SHA256, and needs the Android partition to still be there.
+  checks the SHA256, and needs the Android partition to still be there. It also sets
+  `brcmfmac feature_disable=0x2000`: the wifi firmware's own WPA supplicant breaks WPA2.
 
 ```sh
 KERNEL_SRC=/path/to/linux-6.18 dpkg-buildpackage -us -uc -b
