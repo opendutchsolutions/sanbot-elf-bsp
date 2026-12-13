@@ -1,0 +1,16 @@
+# Before udev's coldplug, so the touchscreen driver finds its firmware the
+# first time it probes. Runs until the firmware is in place.
+[Unit]
+Description=Copy the touchscreen firmware from the tablet's Android
+DefaultDependencies=no
+After=systemd-remount-fs.service
+Before=systemd-udev-trigger.service sysinit.target
+ConditionPathExists=!/lib/firmware/silead/gsl3680.fw
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/sanbot-elf/extract-firmware
+TimeoutSec=60
+
+[Install]
+WantedBy=sysinit.target
