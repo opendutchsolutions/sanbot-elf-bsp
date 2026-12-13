@@ -1,0 +1,42 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0
+# USB network (NCM) gadget on the OTG port. Usage: usb-gadget start|stop
+set -eu
+g=/sys/kernel/config/usb_gadget/sanbot
+
+if [ "${1:-}" = stop ]; then
+	[ -d $g ] || exit 0
+	echo > $g/UDC || true
+	rm -f $g/configs/c.1/ncm.usb0
+	rmdir $g/configs/c.1/strings/0x409 $g/configs/c.1 $g/functions/ncm.usb0 $g/strings/0x409 $g
+	exit 0
+fi
+
+modprobe libcomposite
+[ -d $g ] && exit 0
+
+# Stable MACs, so the PC sees the same network device on every boot.
+serial=$(tr -d '\0' < /proc/device-tree/serial-number 2>/dev/null || cat /etc/machine-id)
+mac() { echo "$serial $1" | md5sum | sed 's/^\(..\)\(..\)\(..\)\(..\)\(..\).*/02:\1:\2:\3:\4:\5/'; }
+
+mkdir $g
+cd $g
+echo 0x1d6b > idVendor	# Linux Foundation
+echo 0x0103 > idProduct	# NCM gadget
+echo 0x0100 > bcdDevice
+echo 0x0200 > bcdUSB
+mkdir strings/0x409
+echo "$serial" > strings/0x409/serialnumber
+echo Sanbot > strings/0x409/manufacturer
+echo "Sanbot Elf" > strings/0x409/product
+
+mkdir functions/ncm.usb0
+mac tablet > functions/ncm.usb0/dev_addr
+mac pc > functions/ncm.usb0/host_addr
+
+mkdir -p configs/c.1/strings/0x409
+echo NCM > configs/c.1/strings/0x409/configuration
+echo 250 > configs/c.1/MaxPower
+ln -s $g/functions/ncm.usb0 configs/c.1/
+
+ls /sys/class/udc | head -n1 > UDC

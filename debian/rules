@@ -1,7 +1,7 @@
 #!/usr/bin/make -f
 VERSION := $(shell dpkg-parsechangelog -SVersion | sed 's/-[^-]*$$//')
 SRC := debian/sanbot-elf-bsp-dkms/usr/src/sanbot-elf-bsp-$(VERSION)
-DTB := debian/sanbot-elf-dtb/boot/sanbot-elf
+DTB := debian/sanbot-elf-dtb/usr/lib/sanbot-elf-dtb
 
 %:
 	dh $@
@@ -13,12 +13,17 @@ override_dh_auto_build:
 	$(MAKE) dtbs KERNEL_SRC=$(KERNEL_SRC)
 
 override_dh_auto_clean:
-	rm -f dts/*.dtb
+	rm -f dts/*.dtb dts/*.dtbo
 
 override_dh_auto_install:
 	install -d $(SRC)
 	cp -a Kbuild Makefile $(wildcard drivers) $(SRC)/
 	install -Dm644 -t $(DTB) dts/*.dtb
+	install -Dm644 -t $(DTB)/overlay dts/*.dtbo
 
 override_dh_dkms:
 	dh_dkms -p sanbot-elf-bsp-dkms -V $(VERSION) -- dkms.conf
+
+# NetworkManager ignores profiles that others can read.
+execute_after_dh_fixperms:
+	chmod 600 debian/sanbot-elf-usb-gadget/usr/lib/NetworkManager/system-connections/*.nmconnection

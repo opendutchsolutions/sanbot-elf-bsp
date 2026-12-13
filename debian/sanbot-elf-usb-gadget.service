@@ -1,0 +1,16 @@
+# Started by systemd's usb-gadget.target, which udev pulls in when a USB
+# device controller appears. In host mode (the sanbot-usb-host overlay)
+# there is none, so the gadget stays off.
+[Unit]
+Description=USB network gadget on the OTG port
+Requires=sys-kernel-config.mount
+After=sys-kernel-config.mount
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/sanbot-elf/usb-gadget start
+ExecStop=/usr/lib/sanbot-elf/usb-gadget stop
+
+[Install]
+WantedBy=usb-gadget.target

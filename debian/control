@@ -18,6 +18,18 @@ Package: sanbot-elf-dtb
 Architecture: all
 Depends: ${misc:Depends}
 Description: Device tree for the Sanbot Elf robot's head tablet
- Installs the board device tree in /boot/sanbot-elf and points Armbian's
- boot script at it (fdtdir/fdtfile in /boot/armbianEnv.txt). Not
+ Installs the board device tree and its overlays in every Armbian kernel's
+ /boot/dtb-<version> folder, also for kernels installed later, and sets
+ fdtfile in /boot/armbianEnv.txt. The sanbot-usb-host overlay, in
+ armbian-config's overlay menu, puts the OTG port in host mode. Not
  affiliated with Qihan.
+
+Package: sanbot-elf-usb-gadget
+Architecture: all
+Depends: ${misc:Depends}, network-manager, dnsmasq-base
+Description: USB network gadget on the Sanbot Elf tablet's OTG port
+ Plugged into a PC, the tablet shows up as a USB network device at
+ 10.42.0.1 and gives the PC an address by DHCP. Turned off by the
+ sanbot-usb-host device tree overlay (sanbot-elf-dtb). Not affiliated
+ with Qihan.
+

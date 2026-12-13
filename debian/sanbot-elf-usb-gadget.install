@@ -1,0 +1,3 @@
+usb-gadget/usb-gadget usr/lib/sanbot-elf/
+usb-gadget/sanbot-usb-gadget.nmconnection usr/lib/NetworkManager/system-connections/
+usb-gadget/86-sanbot-usb-gadget.rules usr/lib/udev/rules.d/

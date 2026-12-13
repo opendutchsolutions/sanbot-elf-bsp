@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Puts the micro-USB OTG port in host mode, which turns off the USB
+ * network gadget. Enable as "sanbot-usb-host" in armbian-config, under
+ * System > Kernel > Manage device tree overlays.
+ */
+/dts-v1/;
+/plugin/;
+
+&usb_otg {
+	dr_mode = "host";
+};

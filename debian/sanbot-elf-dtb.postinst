@@ -1,11 +1,23 @@
 #!/bin/sh
 set -e
 
-# Armbian's boot script loads ${fdtdir}/${fdtfile}, both settable here.
+# Armbian's boot script and armbian-config both use /boot/dtb, a link to
+# the running kernel's dtb-<version> folder. Copy into every kernel's
+# folder, and again when a kernel package adds one (the /boot trigger).
+src=/usr/lib/sanbot-elf-dtb
+if [ "$1" = configure ] || [ "$1" = triggered ]; then
+	for d in /boot/dtb-*/; do
+		[ -d "$d" ] || continue
+		install -m644 "$src"/*.dtb "$d"
+		install -Dm644 -t "$d/overlay" "$src"/overlay/*.dtbo
+	done
+fi
+
+# fdtdir was set by 0.1.0, which installed to /boot/sanbot-elf.
 env=/boot/armbianEnv.txt
 if [ "$1" = configure ] && [ -f "$env" ]; then
 	sed -i '/^fdtdir=/d; /^fdtfile=/d' "$env"
-	printf 'fdtdir=/boot/sanbot-elf\nfdtfile=sun8i-a83t-sanbot.dtb\n' >> "$env"
+	echo fdtfile=sun8i-a83t-sanbot.dtb >> "$env"
 fi
 
 #DEBHELPER#

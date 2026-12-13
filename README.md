@@ -6,10 +6,11 @@ Not affiliated with Qihan.
 | Path | What |
 |---|---|
 | `drivers/` | Out-of-tree kernel drivers (one directory per driver) |
-| `dts/` | Board device tree for the Allwinner A83T head tablet, plus the SoC nodes stock kernels lack (`sun8i-a83t.dtsi`) |
+| `dts/` | Board device tree for the Allwinner A83T head tablet, plus the SoC nodes stock kernels lack (`sun8i-a83t.dtsi`), and overlays (`*.dtso`) |
+| `usb-gadget/` | USB network gadget script and NetworkManager profile |
 | `buildroot/` | `BR2_EXTERNAL` tree |
 | `meta-sanbot-elf/` | Yocto layer |
-| `debian/` | DKMS `.deb` packaging (Armbian / Debian) |
+| `debian/` | `.deb` packaging (Armbian / Debian) |
 
 ## Drivers
 
@@ -59,16 +60,26 @@ Add `sanbot-elf-bsp` to `IMAGE_INSTALL`. The layer targets scarthgap.
 
 ### Armbian / Debian
 
-Two packages, attached to each GitHub release (tag `vX.Y.Z` matching `debian/changelog`):
+Three packages, attached to each GitHub release (tag `vX.Y.Z` matching `debian/changelog`):
 
 - `sanbot-elf-bsp-dkms`: the drivers, rebuilt by DKMS for every installed kernel. Pulls in
   `linux-headers-current-sunxi`.
-- `sanbot-elf-dtb`: the DTB in `/boot/sanbot-elf`. It sets `fdtdir` and `fdtfile` in
-  `/boot/armbianEnv.txt`, so kernel upgrades don't touch it.
+- `sanbot-elf-dtb`: the DTB and its overlays, copied into every kernel's `/boot/dtb-<version>`
+  folder (a dpkg trigger repeats this when a kernel is installed). Sets `fdtfile` in
+  `/boot/armbianEnv.txt`.
+- `sanbot-elf-usb-gadget`: plugged into a PC with the micro-USB OTG port, the tablet shows up
+  as a USB network device. The tablet is `10.42.0.1` and gives the PC an address by DHCP:
+
+  ```sh
+  ssh root@10.42.0.1
+  ```
+
+  To turn the gadget off, enable the `sanbot-usb-host` overlay in `armbian-config`
+  (System > Kernel > Manage device tree overlays) and reboot. It puts the port in host mode.
 
 ```sh
 KERNEL_SRC=/path/to/linux-6.18 dpkg-buildpackage -us -uc -b
-sudo apt install ../sanbot-elf-bsp-dkms_*.deb ../sanbot-elf-dtb_*.deb
+sudo apt install ../sanbot-elf-*.deb
 ```
 
 ## License
