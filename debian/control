@@ -39,5 +39,6 @@ Depends: ${misc:Depends}, python3, util-linux, mount
 Description: Copies the Sanbot Elf's touchscreen firmware from its Android eMMC
  The touchscreen firmware may not be redistributed. At boot, until it is
  in place, this mounts the Android system partition on the eMMC
- read-only and copies the firmware into /lib/firmware. Not affiliated
- with Qihan.
+ read-only and copies the firmware into /lib/firmware. Also turns off
+ the wifi firmware's own WPA supplicant, which breaks WPA2. Not
+ affiliated with Qihan.

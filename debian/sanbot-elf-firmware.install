@@ -1,1 +1,2 @@
 firmware/extract-firmware usr/lib/sanbot-elf/
+firmware/sanbot-elf-brcmfmac.conf usr/lib/modprobe.d/
