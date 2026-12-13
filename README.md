@@ -8,6 +8,7 @@ Not affiliated with Qihan.
 | `drivers/` | Out-of-tree kernel drivers (one directory per driver) |
 | `dts/` | Board device tree for the Allwinner A83T head tablet, plus the SoC nodes stock kernels lack (`sun8i-a83t.dtsi`), and overlays (`*.dtso`) |
 | `usb-gadget/` | USB network gadget script and NetworkManager profile |
+| `firmware/` | Copies the touchscreen firmware out of the tablet's Android at boot |
 | `buildroot/` | `BR2_EXTERNAL` tree |
 | `meta-sanbot-elf/` | Yocto layer |
 | `debian/` | `.deb` packaging (Armbian / Debian) |
@@ -18,6 +19,7 @@ Not affiliated with Qihan.
 |---|---|---|
 | `sun8i-drm` | A83T display pipeline: DE2 mixer, TCON, MIPI DSI, HDMI | v6.18 `drivers/gpu/drm/sun4i` + Sanbot_Elf_tablet_patches 0004-0006 |
 | `panel-qihan-lcd` | Qihan 1920x1200 MIPI DSI panel | Sanbot_Elf_tablet_patches 0003 |
+| `silead` | GSL3680 touchscreen (Armbian's kernel doesn't build it) | v6.18 `drivers/input/touchscreen/silead.c` + Sanbot_Elf_tablet_patches 0008 |
 
 `sun8i-drm` is the stock sun4i DRM code built as one module without exported
 symbols, so it can sit next to the stock drivers, built in or not. The device
@@ -60,7 +62,7 @@ Add `sanbot-elf-bsp` to `IMAGE_INSTALL`. The layer targets scarthgap.
 
 ### Armbian / Debian
 
-Three packages, attached to each GitHub release (tag `vX.Y.Z` matching `debian/changelog`):
+Four packages, attached to each GitHub release (tag `vX.Y.Z` matching `debian/changelog`):
 
 - `sanbot-elf-bsp-dkms`: the drivers, rebuilt by DKMS for every installed kernel. Pulls in
   `linux-headers-current-sunxi`.
@@ -76,6 +78,10 @@ Three packages, attached to each GitHub release (tag `vX.Y.Z` matching `debian/c
 
   To turn the gadget off, enable the `sanbot-usb-host` overlay in `armbian-config`
   (System > Kernel > Manage device tree overlays) and reboot. It puts the port in host mode.
+- `sanbot-elf-firmware`: the touchscreen firmware can't be redistributed, so at boot, until
+  it is in place, this copies it out of the vendor `gslX680new.ko` on the tablet's Android
+  eMMC (`LABEL=system`, mounted read-only) into `/lib/firmware/silead/gsl3680.fw`. It
+  checks the SHA256, and needs the Android partition to still be there.
 
 ```sh
 KERNEL_SRC=/path/to/linux-6.18 dpkg-buildpackage -us -uc -b

@@ -33,3 +33,11 @@ Description: USB network gadget on the Sanbot Elf tablet's OTG port
  sanbot-usb-host device tree overlay (sanbot-elf-dtb). Not affiliated
  with Qihan.
 
+Package: sanbot-elf-firmware
+Architecture: all
+Depends: ${misc:Depends}, python3, util-linux, mount
+Description: Copies the Sanbot Elf's touchscreen firmware from its Android eMMC
+ The touchscreen firmware may not be redistributed. At boot, until it is
+ in place, this mounts the Android system partition on the eMMC
+ read-only and copies the firmware into /lib/firmware. Not affiliated
+ with Qihan.

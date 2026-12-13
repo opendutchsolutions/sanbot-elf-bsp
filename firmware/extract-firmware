@@ -1,0 +1,74 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-2.0
+"""Copy the touchscreen firmware out of the tablet's Android.
+
+It may not be redistributed, so it comes from the unit's own eMMC, where
+it is a table compiled into the vendor's gslX680new.ko. (The wifi nvram
+and bluetooth patchram are the stock AP6330 ones armbian-firmware ships.)
+"""
+import hashlib
+import os
+import struct
+import subprocess
+import sys
+import tempfile
+
+MODULES = 'vendor/modules'
+TOUCH_MODULE = 'gslX680new.ko'
+TOUCH_TABLE = b'GSLX680_FW_T13HD'  # ctp_name gslX680_T13hd in script.bin
+TOUCH_SHA256 = '4843b93c1fcbc65f231535d9c2e83e0f8b7dd9847b9e8be96762cb245654c7a1'
+TOUCH_OUT = '/lib/firmware/silead/gsl3680.fw'
+
+
+def elf_symbol(elf, name):
+    """Bytes of a symbol in a 32-bit little-endian relocatable ELF (.ko)."""
+    shoff, = struct.unpack_from('<I', elf, 0x20)
+    shentsize, shnum = struct.unpack_from('<HH', elf, 0x2e)
+    # (type, offset, size, link) of each section
+    secs = [struct.unpack_from('<4xI8xIII', elf, shoff + i * shentsize)
+            for i in range(shnum)]
+    for type_, off, size, link in secs:
+        if type_ != 2:  # SHT_SYMTAB
+            continue
+        strtab = secs[link][1]
+        for sym in range(off, off + size, 16):
+            st_name, value, sym_size, _, _, shndx = struct.unpack_from('<IIIBBH', elf, sym)
+            start = strtab + st_name
+            if elf[start:elf.index(b'\0', start)] == name:
+                data = secs[shndx][1] + value
+                return elf[data:data + sym_size]
+    return None
+
+
+def install(data, path):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + '.tmp', 'wb') as f:
+        f.write(data)
+    os.replace(path + '.tmp', path)
+    print(f'installed {path}')
+
+
+def main():
+    dev = subprocess.run(['blkid', '-L', 'system'], capture_output=True, text=True).stdout.strip()
+    if not dev:
+        print('no Android system partition (LABEL=system) found, nothing to copy')
+        return 0
+
+    mnt = tempfile.mkdtemp()
+    subprocess.run(['mount', '-t', 'ext4', '-o', 'ro,noload', dev, mnt], check=True)
+    try:
+        with open(os.path.join(mnt, MODULES, TOUCH_MODULE), 'rb') as f:
+            fw = elf_symbol(f.read(), TOUCH_TABLE)
+        if fw and hashlib.sha256(fw).hexdigest() == TOUCH_SHA256:
+            install(fw, TOUCH_OUT)
+        else:
+            print(f'{TOUCH_TABLE.decode()} in {TOUCH_MODULE} is missing or not the expected '
+                  'firmware, touchscreen firmware not installed', file=sys.stderr)
+    finally:
+        subprocess.run(['umount', mnt])
+        os.rmdir(mnt)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
