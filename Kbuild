@@ -2,3 +2,4 @@
 # One line per driver directory under drivers/, and a matching entry in dkms.conf.
 obj-m += drivers/sun8i-drm/
 obj-m += drivers/panel-qihan-lcd/
+obj-m += drivers/silead/
