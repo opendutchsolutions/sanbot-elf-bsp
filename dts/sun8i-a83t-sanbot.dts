@@ -67,12 +67,13 @@
 		simple-audio-card,frame-master = <&link_cpu>;
 		simple-audio-card,bitclock-master = <&link_cpu>;
 
-		simple-audio-card,aux-devs = <&speaker_amp>;
+		simple-audio-card,aux-devs = <&ac100_codec_analog>, <&speaker_amp>;
 		simple-audio-card,widgets = "Headphone", "Headphone Jack",
 					    "Speaker", "Speaker";
 		simple-audio-card,routing =
-			"Headphone Jack", "HPOUTL",
-			"Headphone Jack", "HPOUTR",
+			"Left DAC", "DACL",
+			"Right DAC", "DACR",
+			"Headphone Jack", "HP",
 			"Speaker Amp INL", "SPKOUTL",
 			"Speaker Amp INR", "SPKOUTR",
 			"Speaker", "Speaker Amp OUTL",
@@ -85,7 +86,8 @@
 		};
 
 		simple-audio-card,codec {
-			sound-dai = <&ac100_codec>;
+			/* AIF1 of Armbian's sun8i-codec AC100 support */
+			sound-dai = <&ac100_codec 0>;
 		};
 	};
 
@@ -358,13 +360,29 @@
 		compatible = "x-powers,ac100";
 		reg = <0xe89>;
 
+		/*
+		 * Armbian's kernel (megous patches) splits the AC100 codec: the
+		 * analog part has its own driver, the digital part (ac100_codec)
+		 * is handled by sun8i-codec. Supplies follow the TBS A711, the
+		 * other A83T + AC100 board.
+		 */
+		ac100_codec_analog: codec-analog {
+			compatible = "x-powers,ac100-codec-analog";
+			cpvdd-supply = <&reg_aldo2>;
+		};
+
 		ac100_codec: codec {
 			compatible = "x-powers,ac100-codec";
 			interrupt-parent = <&r_pio>;
 			interrupts = <0 12 IRQ_TYPE_LEVEL_LOW>; /* PL12, per vendor script.bin */
 			#clock-cells = <0>;
-			#sound-dai-cells = <0>;
+			#sound-dai-cells = <1>;
 			clock-output-names = "4M_adda";
+
+			LDOIN-supply = <&reg_aldo2>;
+			AVCC-supply = <&reg_aldo3>;
+			VDDIO1-supply = <&reg_dcdc1>;
+			VDDIO2-supply = <&reg_dldo1>;
 		};
 
 		ac100_rtc: rtc {
