@@ -2,7 +2,7 @@ Source: sanbot-elf-bsp
 Section: kernel
 Priority: optional
 Maintainer: Victor Hogeweij <95024850+Hoog-V@users.noreply.github.com>
-Build-Depends: debhelper-compat (= 13), dh-sequence-dkms, device-tree-compiler, cpp
+Build-Depends: debhelper-compat (= 13), dh-sequence-dkms, device-tree-compiler, cpp:native
 Standards-Version: 4.7.0
 Homepage: https://github.com/opendutchsolutions/sanbot-elf-bsp
 Rules-Requires-Root: no
@@ -42,3 +42,14 @@ Description: Copies the Sanbot Elf's touchscreen firmware from its Android eMMC
  read-only and copies the firmware into /lib/firmware. Also turns off
  the wifi firmware's own WPA supplicant, which breaks WPA2. Not
  affiliated with Qihan.
+
+Package: sanbot-elf-camera
+Architecture: armhf
+Depends: ${shlibs:Depends}, ${misc:Depends}, sanbot-elf-bsp-dkms
+Description: Rear camera of the Sanbot Elf tablet for ordinary camera apps
+ The IMX219 gives raw Bayer only and the A83T has no ISP in mainline.
+ sanbot-camerad does that work in software (2x2 binning, white balance,
+ gamma, auto exposure) and writes 820x616 YUYV into a v4l2loopback
+ device, "Sanbot camera", that Cheese and the like capture from. Start
+ it with: systemctl enable --now sanbot-elf-camera. Not affiliated with
+ Qihan.

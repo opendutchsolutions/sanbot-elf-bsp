@@ -1,0 +1,4 @@
+camera/sanbot-camerad usr/bin/
+camera/modprobe/sanbot-elf-camera.conf usr/lib/modprobe.d/
+camera/modules-load/sanbot-elf-camera.conf usr/lib/modules-load.d/
+camera/73-sanbot-hd-camera.rules usr/lib/udev/rules.d/

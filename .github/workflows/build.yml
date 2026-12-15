@@ -9,22 +9,26 @@ env:
   ARMBIAN_HEADERS: linux-headers-current-sunxi
 
 jobs:
-  # Both packages: the DKMS sources and the DTB. Header packages lack the SoC
-  # .dtsi files, so the DTB is built against a sparse kernel checkout.
+  # All packages, cross-built for armhf (sanbot-elf-camera has a binary) in
+  # Debian trixie, the target release. Header packages lack the SoC .dtsi
+  # files, so the DTB is built against a sparse kernel checkout.
   deb:
     runs-on: ubuntu-24.04
+    container: debian:trixie
     steps:
-      - uses: actions/checkout@v4
       - run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            build-essential debhelper dh-dkms device-tree-compiler cpp
+          dpkg --add-architecture armhf
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates \
+            build-essential crossbuild-essential-armhf libc6-dev:armhf \
+            debhelper dh-dkms device-tree-compiler cpp
+      - uses: actions/checkout@v4
       - run: |
           git clone --depth 1 --branch "$KERNEL_TAG" --filter=blob:none --sparse \
             https://github.com/torvalds/linux.git "$RUNNER_TEMP/linux"
           git -C "$RUNNER_TEMP/linux" sparse-checkout set \
             arch/arm/boot/dts include/dt-bindings scripts/dtc/include-prefixes
-      - run: KERNEL_SRC="$RUNNER_TEMP/linux" dpkg-buildpackage -us -uc -b
+      - run: KERNEL_SRC="$RUNNER_TEMP/linux" dpkg-buildpackage -us -uc -b -aarmhf
       - run: mkdir out && mv ../*.deb out/
       - uses: actions/upload-artifact@v4
         with:
