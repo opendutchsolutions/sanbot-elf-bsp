@@ -1,3 +1,17 @@
+sanbot-elf-bsp (0.3.0) unstable; urgency=medium
+
+  * sanbot-elf-dtb: wire the AC100 audio codec up the way Armbian's kernel
+    drives it (sun8i-codec for the digital part, ac100-codec-analog for
+    the analog part), with the speaker amplifier and headphone jack.
+  * sanbot-elf-camera: new package. sanbot-camerad, a software ISP for the
+    rear IMX219 camera, into a "Sanbot camera" v4l2loopback device; and a
+    udev rule that keeps the head's HD camera out of USB autosuspend.
+  * sanbot-elf-bsp-dkms: add v4l2loopback 0.15.4 (Debian trixie's 0.15.0
+    does not build on 6.18), and uvcvideo with the Sanbot head camera's
+    S_FMT messages and no autosuspend for it.
+
+ -- Victor Hogeweij <95024850+Hoog-V@users.noreply.github.com>  Tue, 15 Dec 2026 10:21:44 +0100
+
 sanbot-elf-bsp (0.2.0) unstable; urgency=medium
 
   * sanbot-elf-usb-gadget: USB network gadget on the OTG port.
