@@ -2,6 +2,9 @@
 VERSION := $(shell dpkg-parsechangelog -SVersion | sed 's/-[^-]*$$//')
 SRC := debian/sanbot-elf-bsp-dkms/usr/src/sanbot-elf-bsp-$(VERSION)
 DTB := debian/sanbot-elf-dtb/usr/lib/sanbot-elf-dtb
+include /usr/share/dpkg/buildtools.mk
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+include /usr/share/dpkg/buildflags.mk
 
 %:
 	dh $@
@@ -11,15 +14,24 @@ DTB := debian/sanbot-elf-dtb/usr/lib/sanbot-elf-dtb
 override_dh_auto_build:
 	$(if $(KERNEL_SRC),,$(error Set KERNEL_SRC to a v6.18 kernel source tree))
 	$(MAKE) dtbs KERNEL_SRC=$(KERNEL_SRC)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o camera/sanbot-camerad camera/sanbot-camerad.c -lm
 
 override_dh_auto_clean:
-	rm -f dts/*.dtb dts/*.dtbo
+	rm -f dts/*.dtb dts/*.dtbo camera/sanbot-camerad
 
 override_dh_auto_install:
 	install -d $(SRC)
 	cp -a Kbuild Makefile $(wildcard drivers) $(SRC)/
 	install -Dm644 -t $(DTB) dts/*.dtb
 	install -Dm644 -t $(DTB)/overlay dts/*.dtbo
+
+override_dh_installsystemd:
+	dh_installsystemd -N sanbot-elf-camera
+	dh_installsystemd -p sanbot-elf-camera --no-enable --no-start
+
+# No -dbgsym package in the release.
+override_dh_strip:
+	dh_strip --no-automatic-dbgsym
 
 override_dh_dkms:
 	dh_dkms -p sanbot-elf-bsp-dkms -V $(VERSION) -- dkms.conf

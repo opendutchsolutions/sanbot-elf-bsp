@@ -1,0 +1,14 @@
+# Not enabled by default: it keeps the sensor streaming and costs CPU.
+#   systemctl enable --now sanbot-elf-camera
+[Unit]
+Description=Software ISP for the Sanbot Elf's rear camera (IMX219)
+After=systemd-modules-load.service
+
+[Service]
+ExecStart=/usr/bin/sanbot-camerad
+# The sensor modules may probe after the service starts.
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,4 @@
+# The robot head's HD camera, a Linux "Webcam gadget" (1d6b:0102) behind
+# the head's USB hub. It does not survive USB autosuspend: resumed, the host
+# must reset it, and it drops off the bus and starts over. Keep it powered.
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="1d6b", ATTR{idProduct}=="0102", ATTR{power/control}="on"

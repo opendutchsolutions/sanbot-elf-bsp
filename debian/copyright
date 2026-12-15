@@ -11,3 +11,12 @@ License: GPL-2.0-only
 Files: dts/*
 Copyright: Open Dutch Solutions
 License: GPL-2.0-or-later or MIT
+
+Files: drivers/v4l2loopback/*
+Copyright: 2005-2009 Vasily Levin
+           2010-2023 IOhannes m zmoelnig
+           2011 Stefan Diewald
+           2012 Anton Novikov
+License: GPL-2.0-or-later
+ On Debian systems, the full text of the GPL-2 can be found in
+ /usr/share/common-licenses/GPL-2.
